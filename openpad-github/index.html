@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f2f2f2" />
+    <title>Openpad — Shared Notes and Files Online</title>
+    <meta name="description" content="Create an Openpad room to write shared notes, format text, and share files live. Join with a room code, with no login required." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Openpad" />
+    <meta property="og:title" content="Openpad — Shared Notes and Files Online" />
+    <meta property="og:description" content="Create an Openpad room to write shared notes, format text, and share files live. Join with a room code, with no login required." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Openpad — Shared Notes and Files Online" />
+    <meta name="twitter:description" content="Write shared notes and share files live in a room. Join with a code, with no login required." />
+    <link rel="icon" type="image/svg+xml" href="/openpad.svg" />
+    <!-- openpad-site-meta -->
+  </head>
+  <body>
+    <div id="root">
+      <main class="shell">
+        <header class="topbar">
+          <a class="brand" href="/"><span class="brand-mark">o.</span> openpad</a>
+        </header>
+        <section class="welcome welcome-join">
+          <div class="welcome-intro">
+            <h1>Share notes and files with Openpad</h1>
+            <p>Create a room to write and format notes together, share files, and see updates live. Anyone with the room code can join without logging in.</p>
+          </div>
+          <form class="join-form" action="/" method="get">
+            <div class="join-row">
+              <label class="domain" for="room-code">Room code</label>
+              <input id="room-code" name="room" placeholder="your-room-name" />
+              <button>Go!</button>
+            </div>
+          </form>
+          <noscript><p>JavaScript is required to edit and share rooms.</p></noscript>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
