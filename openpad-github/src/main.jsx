@@ -62,7 +62,7 @@ const makeFileCard = (file) => {
   const open = document.createElement('span'); open.className = 'inline-file-open'; open.textContent = '↗';
   const link = document.createElement('a'); link.className = 'inline-file-link'; link.href = file.url; link.target = '_blank'; link.rel = 'noreferrer'; link.setAttribute('aria-label', `Open ${file.name}`);
   link.append(preview, info, open);
-  const remove = document.createElement('button'); remove.className = 'inline-file-delete'; remove.type = 'button'; remove.title = 'Delete media'; remove.setAttribute('aria-label', `Delete ${file.name}`); remove.textContent = '×'; remove.contentEditable = 'false';
+  const remove = document.createElement('button'); remove.className = 'inline-file-delete'; remove.type = 'button'; remove.title = 'Remove from document'; remove.setAttribute('aria-label', `Remove ${file.name} from document`); remove.textContent = '×'; remove.contentEditable = 'false';
   card.append(link, remove);
   return card;
 };
@@ -108,7 +108,15 @@ const insertFilesAfterLine = (editor, range, cards) => {
 const renderEditorHtml = (html) => {
   const container = document.createElement('div');
   container.innerHTML = DOMPurify.sanitize(html || '');
-  container.querySelectorAll('.inline-file-card').forEach((card) => card.setAttribute('contenteditable', 'false'));
+  container.querySelectorAll('.inline-file-card').forEach((card) => {
+    card.setAttribute('contenteditable', 'false');
+    const button = card.querySelector('.inline-file-delete');
+    const name = card.querySelector('.inline-file-name')?.textContent || 'file';
+    if (button) {
+      button.title = 'Remove from document';
+      button.setAttribute('aria-label', `Remove ${name} from document`);
+    }
+  });
   return container.innerHTML;
 };
 const inlineLegacyFiles = (content) => {
@@ -460,26 +468,19 @@ function App() {
   };
 
   const copyLink = async () => { await navigator.clipboard.writeText(location.href); setCopied(true); setTimeout(() => setCopied(false), 1600); };
-  const removeInlineFile = async (button) => {
-    const card = button.closest('.inline-file-card');
+  const removeInlineFile = (button) => {
     const editor = editorRef.current;
-    if (!card || !editor || !window.confirm('Delete this media from the room and Supabase storage? This cannot be undone.')) return;
-    const path = card.dataset.path;
-    if (supabase) {
-      const file = doc.files.find((entry) => entry.path === path);
-      if (!file?.path) { setNotice('Could not identify this stored file.'); return; }
-      const { error } = await supabase.functions.invoke('delete-room-media', { body: { room_code: roomKey, object_path: file.path } });
-      if (error) { setNotice(`Could not delete media from storage: ${error.message}`); return; }
-    }
-    const remainingFiles = doc.files.filter((file) => file.path !== path);
+    const card = button.closest('.inline-file-card');
+    if (!editor || !card || !editor.contains(card)) return;
+    const path = card.dataset.path || '';
+    const href = card.querySelector('a.inline-file-link')?.getAttribute('href') || '';
+    const matches = (file) => path ? file.path === path : Boolean(href && file.url === href);
+    beginEdit();
     card.remove();
-    resetHistory();
-    const next = { ...doc, html: DOMPurify.sanitize(editor.innerHTML.replace(/\u200B/g, '')), files: remainingFiles };
-    setDoc(next); localStorage.setItem(`roompad:${roomKey}`, JSON.stringify(next));
-    if (!supabase) return;
-    const { error } = await supabase.rpc('room_save', { room_code: roomKey, room_content: next });
-    if (error) setNotice(`Could not remove media: ${error.message}`);
-    else channelRef.current?.send({ type: 'broadcast', event: 'document', payload: { content: next } });
+    const files = doc.files.filter((file) => !matches(file));
+    finishEdit(files, 'removeFile');
+    setDoc((previous) => ({ ...previous, files }));
+    updateContent(editor.innerHTML, files);
   };
   const openInlineFile = (event) => {
     const target = event.target.nodeType === Node.ELEMENT_NODE ? event.target : event.target.parentElement;
@@ -553,9 +554,10 @@ function App() {
   };
   const createRoom = () => { const code = cleanCode(codeInput); if (code) loadRoom(code); };
   const leaveRoom = () => { resetHistory(); if (channelRef.current) supabase?.removeChannel(channelRef.current); channelRef.current = null; setRoom(''); setCodeInput(''); setDoc(freshDoc()); setActiveFormats(defaultFormats()); history.replaceState({}, '', location.pathname); setConnected(false); };
+  const connectionLabel = !supabase ? 'Local mode' : connected ? 'Live' : room ? 'Connecting…' : 'Ready';
 
   return <main className="shell">
-    <header className="topbar"><a className="brand" href="/" onClick={(e) => { e.preventDefault(); leaveRoom(); }}><span className="brand-mark">o.</span> openpad</a><span className="top-spacer"/><span className={`connection ${connected ? 'online' : ''}`}><i/>{connected ? 'Live' : supabase ? 'Connecting…' : 'Local mode'}</span></header>
+    <header className="topbar"><a className="brand" href="/" onClick={(e) => { e.preventDefault(); leaveRoom(); }}><span className="brand-mark">o.</span> openpad</a><span className="top-spacer"/><span className={`connection ${connected ? 'online' : ''}`}><i/>{connectionLabel}</span></header>
     {!room ? <section className="welcome welcome-join"><div className="welcome-intro"><h1>Share notes and files with Openpad</h1><p>Create a room to write and format notes together, share files, and see updates live. Anyone with the room code can join without logging in.</p></div><form className="join-form" onSubmit={(e) => { e.preventDefault(); createRoom(); }}><div className="join-row"><label className="domain" htmlFor="room-code">Room code</label><input id="room-code" aria-label="Room name" autoComplete="off" placeholder="your-room-name" value={codeInput} onChange={(e) => setCodeInput(e.target.value)} /><button disabled={!codeInput.trim() || busy}>{busy ? 'Opening…' : 'Go!'}</button></div><div className="login-note">No login required</div></form>{!supabase && <p className="setup-note">Local preview only. Add Supabase settings to share rooms across devices.</p>}</section> : <section className="workspace">
       <div className="roombar"><div><button className="back" onClick={leaveRoom}>←</button><strong>{room}</strong></div><div className="room-actions"><button className="share-button" onClick={copyLink}>{copied ? 'Copied!' : '↗ Share room'}</button></div></div>
       {notice && <div className="notice">{notice}</div>}
